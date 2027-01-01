@@ -1,0 +1,1677 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Ev Bütçesi — Gökhan Adıgüzel</title>
+  <meta name="theme-color" content="#0f172a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Ev Bütçesi">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="manifest" href="manifest.json">
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+    }
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --primary: #1a73e8;
+      --primary-dark: #1557b0;
+      --success: #1e8e3e;
+      --danger: #d93025;
+      --warning: #f9ab00;
+      --text: #202124;
+      --muted: #5f6368;
+      --border: #dadce0;
+      --excel-header: #e8f0fe;
+    }
+    * { box-sizing: border-box; }
+
+    /* Açılış Ekranı */
+    #splashScreen {
+      position: fixed;
+      inset: 0;
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+      color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 99999;
+      transition: opacity 0.6s ease, visibility 0.6s ease;
+    }
+    #splashScreen.hide {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    #splashScreen img {
+      width: 110px;
+      height: 110px;
+      object-fit: contain;
+      margin-bottom: 14px;
+      border-radius: 16px;
+      animation: fadeInScale 1s ease;
+    }
+    #splashScreen h2 {
+      margin: 0;
+      font-size: 1.8rem;
+      letter-spacing: 2px;
+      font-weight: 800;
+      text-transform: uppercase;
+      animation: fadeInScale 1s ease;
+    }
+    #splashScreen p {
+      margin: 8px 0 0;
+      font-size: 0.95rem;
+      color: #93c5fd;
+      letter-spacing: 1px;
+    }
+    @keyframes fadeInScale {
+      from { opacity: 0; transform: scale(0.9); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    body {
+      margin: 0;
+      font-family: 'Segoe UI', Roboto, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.4;
+    }
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 14px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+    }
+    header h1 { margin: 0; font-size: 1.15rem; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+    .sync-badge {
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.22);
+      color: #fff;
+    }
+    .sync-badge.on { background: #ccfbf1; color: #0f766e; }
+    .sync-badge.err { background: #fee2e2; color: #b91c1c; }
+    .header-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .btn {
+      border: none;
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s, opacity 0.15s;
+    }
+    .btn:hover { opacity: 0.92; }
+    .btn-light { background: #fff; color: var(--primary-dark); }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-warning { background: var(--warning); color: #202124; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+    .container { max-width: 1200px; margin: 16px auto; padding: 0 14px 40px; }
+
+    .greeting-banner {
+      background: linear-gradient(90deg, #e8f0fe, #f0f9ff);
+      border: 1px solid #bfdbfe;
+      color: #1e3a8a;
+      padding: 10px 14px;
+      border-radius: 8px;
+      margin-bottom: 12px;
+      font-weight: 700;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.95rem;
+    }
+
+    .bill-alert-banner {
+      display: none;
+      background: #fef2f2;
+      border: 2px solid #ef4444;
+      color: #991b1b;
+      padding: 12px 16px;
+      border-radius: 8px;
+      margin-bottom: 12px;
+      font-weight: 700;
+    }
+    .bill-alert-banner.show { display: block; }
+    .bill-alert-item {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 0;
+      border-bottom: 1px dashed #fca5a5;
+    }
+    .bill-alert-item:last-child { border-bottom: none; }
+
+    .status-bar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.86rem;
+    }
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+      font-size: 0.78rem;
+    }
+    .badge-ok { background: #e6f4ea; color: #137333; }
+    .badge-warn { background: #fef7e0; color: #b06000; }
+    .badge-err { background: #fce8e6; color: #c5221f; }
+    .badge-person { background: #e8f0fe; color: #1967d2; font-size: 0.78rem; padding: 2px 8px; border-radius: 999px; font-weight: 600; }
+
+    .alert-banner {
+      display: none;
+      background: #fce8e6;
+      border: 1px solid #f28b82;
+      color: #a50e0e;
+      padding: 12px 16px;
+      border-radius: 8px;
+      margin-bottom: 12px;
+      font-weight: 700;
+    }
+    .alert-banner.show { display: block; }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .kpi {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+    }
+    .kpi .label { font-size: 0.82rem; color: var(--muted); margin-bottom: 4px; }
+    .kpi .value { font-size: 1.3rem; font-weight: 700; }
+    .kpi.income .value { color: var(--success); }
+    .kpi.expense .value { color: var(--danger); }
+    .kpi.balance .value { color: var(--primary-dark); }
+
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+    .tab-btn {
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      color: var(--text);
+      font-size: 0.85rem;
+    }
+    .tab-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .form-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: flex-end;
+      margin-bottom: 12px;
+    }
+    .field { display: flex; flex-direction: column; gap: 4px; min-width: 130px; flex: 1; }
+    .field label { font-size: 0.8rem; color: var(--muted); font-weight: 600; }
+    input, select {
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.92rem;
+    }
+
+    .calc-preview {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1e40af;
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      margin-top: 6px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 8px 10px;
+      text-align: left;
+    }
+    th {
+      background: var(--excel-header);
+      position: sticky;
+      top: 0;
+    }
+    .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+      gap: 10px;
+    }
+    .item-card {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      background: #fafbfc;
+    }
+    .item-card h4 { margin: 0 0 6px; font-size: 0.98rem; }
+    .item-card .meta { font-size: 0.82rem; color: var(--muted); margin-bottom: 8px; }
+    .charts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 16px;
+      margin-top: 12px;
+    }
+    .chart-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      min-height: 280px;
+    }
+    .voice-log {
+      font-size: 0.84rem;
+      color: var(--muted);
+      margin-top: 4px;
+      margin-bottom: 10px;
+    }
+
+    .archive-month {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-bottom: 10px;
+      overflow: hidden;
+      background: var(--surface);
+    }
+    .archive-header {
+      padding: 12px 16px;
+      background: #f8f9fa;
+      cursor: pointer;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-weight: 700;
+    }
+    .archive-header:hover { background: #e8f0fe; }
+    .archive-body {
+      display: none;
+      padding: 14px 16px;
+      border-top: 1px solid var(--border);
+    }
+    .archive-month.open .archive-body { display: block; }
+    .person-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .person-pill {
+      background: #f1f3f4;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 0.84rem;
+    }
+    .person-pill strong { color: var(--primary-dark); }
+    .filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+      align-items: center;
+    }
+
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.82);
+      z-index: 9999;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.show { display: flex; }
+    .modal-box {
+      background: #fff;
+      border-radius: 10px;
+      max-width: 92vw;
+      max-height: 90vh;
+      overflow: auto;
+      padding: 12px;
+      text-align: center;
+    }
+    .modal-box img { max-width: 100%; max-height: 75vh; border-radius: 6px; }
+  </style>
+</head>
+<body>
+  <div id="splashScreen">
+    <img src="icon-192.png" onerror="this.style.display='none'" />
+    <h2>EV BÜTÇESİ</h2>
+    <p>Gökhan Adıgüzel • Uzun Otomasyon</p>
+  </div>
+  <script>
+    window.addEventListener("load", () => {
+      setTimeout(() => {
+        const s = document.getElementById("splashScreen");
+        if (s) s.classList.add("hide");
+      }, 2000);
+    });
+  </script>
+
+  <header>
+    <h1>
+      <span>Ev Bütçesi — Gökhan Adıgüzel</span>
+      <span class="sync-badge" id="syncBadge">Cihaz Hafızası Aktif</span>
+    </h1>
+    <div class="header-actions">
+      <button class="btn btn-warning" id="btnVoiceCmd" type="button">🎤 Sesli Komut</button>
+      <button class="btn btn-light" id="btnReadSummary" type="button">🔊 Özeti Oku</button>
+      <button class="btn btn-light" id="btnToggleView" type="button">📊 Excel / Kart</button>
+      <button class="btn btn-light" id="btnExportJson" type="button">⬇️ JSON İndir</button>
+      <label class="btn btn-light" for="importJsonInput" style="cursor:pointer;">⬆️ JSON Yükle</label>
+      <input type="file" id="importJsonInput" style="display:none;" />
+      <button class="btn btn-light" id="btnExportCsv" type="button">📑 CSV</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="greeting-banner" id="greetingBanner">
+      <span id="greetingText">Hoş geldiniz!</span>
+      <button class="btn btn-outline" id="btnSpeakGreeting" type="button" style="padding:4px 8px; font-size:0.78rem;">🔊 Selamla</button>
+    </div>
+
+    <div class="bill-alert-banner" id="billAlertBanner"></div>
+
+    <div class="status-bar">
+      <div>
+        <span class="badge badge-ok">Aktif Ay: <span id="activeMonthLabel"></span></span>
+        <span id="lastSavedText" style="margin-left:8px; color:var(--muted);">Henüz değişiklik yok</span>
+      </div>
+      <div>
+        <label style="cursor:pointer;">
+          <input type="checkbox" id="autoSpeakToggle" checked /> Sesli selamlama & uyarılar açık
+        </label>
+      </div>
+    </div>
+
+    <div class="voice-log" id="voiceLog">Sesli komut örnekleri: "Faturaları aç", "Gelirleri aç", "Giderleri aç", "Borçları aç", "Arşivi aç", "Elektrik ödendi", "Market 500 ekle", "Özet oku"</div>
+
+    <div class="alert-banner" id="lowBalanceAlert">
+      ⚠️ HARCAMA UYARISI: Bu ay kalan bütçe 10.000,00 TL veya altına düştü! Harcamalarınızı kontrol edin.
+    </div>
+
+    <div class="summary-grid">
+      <div class="kpi income">
+        <div class="label">Bu Ay Toplam Gelir</div>
+        <div class="value" id="kpiIncome">0,00 TL</div>
+      </div>
+      <div class="kpi expense">
+        <div class="label">Bu Ay Toplam Gider</div>
+        <div class="value" id="kpiExpense">0,00 TL</div>
+      </div>
+      <div class="kpi balance">
+        <div class="label">Bu Ay Kalan Bütçe</div>
+        <div class="value" id="kpiBalance">0,00 TL</div>
+      </div>
+      <div class="kpi">
+        <div class="label">Toplam Kalan Taksitli Borç</div>
+        <div class="value" id="kpiDebt">0,00 TL</div>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="gelirler" type="button">1. Gelirler (Bu Ay)</button>
+      <button class="tab-btn" data-tab="giderler" type="button">2. Giderler (Bu Ay)</button>
+      <button class="tab-btn" data-tab="borclar" type="button">3. Taksitli Borçlar</button>
+      <button class="tab-btn" data-tab="raporlar" type="button">4. Raporlar & Grafik</button>
+      <button class="tab-btn" data-tab="yatirim" type="button">5. Yatırım (Altın)</button>
+      <button class="tab-btn" data-tab="arsiv" type="button">6. Aylık Arşiv</button>
+      <button class="tab-btn" data-tab="faturalar" type="button">7. Faturalar & Uyarı</button>
+    </div>
+
+    <!-- GELİRLER -->
+    <section class="panel active" id="tab-gelirler">
+      <div class="card">
+        <h3>Gelir Ekle (Sadece Bu Ay)</h3>
+        <div class="form-row">
+          <div class="field">
+            <label>Kişi</label>
+            <select id="incomePerson"></select>
+          </div>
+          <div class="field">
+            <label>Gelir Kalemi</label>
+            <select id="incomeSelect"></select>
+          </div>
+          <div class="field">
+            <label>Tutar (TL)</label>
+            <input type="number" id="incomeAmount" step="0.01" min="0" placeholder="0.00" />
+          </div>
+          <div class="field">
+            <label>Not</label>
+            <input type="text" id="incomeNote" placeholder="Opsiyonel açıklama" />
+          </div>
+          <button class="btn btn-success" id="btnAddIncome" type="button">+ Kaydet</button>
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <label>Yeni Gelir Kalemi Adı</label>
+            <input type="text" id="newIncomeItemName" placeholder="Örn: İkramiye, Kira Geliri" />
+          </div>
+          <button class="btn btn-outline" id="btnNewIncomeItem" type="button">+ Kalem Ekle</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="filter-row">
+          <strong style="font-size:0.86rem;">Kişiye Göre Filtrele:</strong>
+          <select id="incomeFilterPerson" style="padding:5px 8px; font-size:0.85rem;"></select>
+        </div>
+        <div id="incomeListContainer"></div>
+      </div>
+    </section>
+
+    <!-- GİDERLER -->
+    <section class="panel" id="tab-giderler">
+      <div class="card">
+        <h3>Gider Ekle (Sadece Bu Ay)</h3>
+        <div class="form-row">
+          <div class="field">
+            <label>Harcayan Kişi</label>
+            <select id="expensePerson"></select>
+          </div>
+          <div class="field">
+            <label>Gider Kalemi</label>
+            <select id="expenseSelect"></select>
+          </div>
+          <div class="field">
+            <label>Tutar (TL)</label>
+            <input type="number" id="expenseAmount" step="0.01" min="0" placeholder="0.00" />
+          </div>
+          <div class="field">
+            <label>İlgili Taksitli Borç</label>
+            <select id="expenseDebtLink"><option value="">Yok</option></select>
+          </div>
+          <div class="field">
+            <label>Not</label>
+            <input type="text" id="expenseNote" placeholder="Opsiyonel açıklama" />
+          </div>
+          <div class="field" style="min-width:150px;">
+            <label>📷 Fiş / Fatura Fotoğrafı</label>
+            <input type="file" id="expensePhoto" accept="image/*" capture="environment" style="font-size:0.8rem;" />
+          </div>
+          <button class="btn btn-danger" id="btnAddExpense" type="button">+ Kaydet</button>
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <label>Yeni Gider Kalemi Adı</label>
+            <input type="text" id="newExpenseItemName" placeholder="Örn: Çay / Kahve" />
+          </div>
+          <button class="btn btn-outline" id="btnNewExpenseItem" type="button">+ Kalem Ekle</button>
+          <div class="field">
+            <label>Yeni Aile Üyesi / Kişi Ekle</label>
+            <input type="text" id="newPersonName" placeholder="Örn: Gökhan, Eşi, Çocuk" />
+          </div>
+          <button class="btn btn-outline" id="btnNewPerson" type="button">+ Kişi Ekle</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="font-size:0.86rem; font-weight:700; margin-bottom:8px;">Bu Ay Kişi Bazlı Harcama Özeti</div>
+        <div class="person-pills" id="currentMonthPersonSummary"></div>
+        <div class="filter-row">
+          <strong style="font-size:0.86rem;">Kişiye Göre Filtrele:</strong>
+          <select id="expenseFilterPerson" style="padding:5px 8px; font-size:0.85rem;"></select>
+        </div>
+        <div id="expenseListContainer"></div>
+      </div>
+    </section>
+
+    <!-- TAKSİTLİ BORÇLAR -->
+    <section class="panel" id="tab-borclar">
+      <div class="card">
+        <h3>Yeni Taksitli Borç Ekle</h3>
+        <div class="form-row">
+          <div class="field">
+            <label>Borç Adı</label>
+            <input type="text" id="newDebtName" placeholder="Örn: Buzdolabı" />
+          </div>
+          <div class="field">
+            <label>Toplam Ana Borç (TL)</label>
+            <input type="number" id="newDebtTotal" step="0.01" min="0" placeholder="10000" />
+          </div>
+          <div class="field">
+            <label>Taksit Sayısı</label>
+            <input type="number" id="newDebtInstallments" min="1" step="1" placeholder="5" />
+          </div>
+          <button class="btn btn-primary" id="btnNewDebt" type="button">+ Borç Ekle</button>
+        </div>
+        <div class="calc-preview" id="debtCalcPreview" style="display:none;"></div>
+      </div>
+      <div class="card" id="debtListContainer"></div>
+    </section>
+
+    <!-- RAPORLAR -->
+    <section class="panel" id="tab-raporlar">
+      <div class="card">
+        <div class="form-row" style="align-items:center;">
+          <div class="field" style="max-width:220px;">
+            <label>Rapor Dönemi</label>
+            <select id="reportPeriod">
+              <option value="daily">Günlük (Bugün)</option>
+              <option value="weekly">Haftalık (Son 7 Gün)</option>
+              <option value="monthly" selected>Aylık (Bu Ay)</option>
+              <option value="yearly">Yıllık (Bu Yıl)</option>
+              <option value="all">Tümü (Arşiv Dahil)</option>
+            </select>
+          </div>
+          <button class="btn btn-primary" id="btnRefreshReport" type="button">Raporu Güncelle</button>
+        </div>
+        <div id="reportSummaryText" style="margin-top:8px; font-weight:600;"></div>
+        <div class="charts-grid">
+          <div class="chart-box">
+            <h4>Gelir / Gider / Kalan (Sütun Grafik)</h4>
+            <canvas id="barChart"></canvas>
+          </div>
+          <div class="chart-box">
+            <h4>Gider Dağılımı (Pasta Grafik %)</h4>
+            <canvas id="pieChart"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- YATIRIM -->
+    <section class="panel" id="tab-yatirim">
+      <div class="card">
+        <h3>24 Ayar Gram Altın Takibi</h3>
+        <div class="form-row">
+          <div class="field">
+            <label>Güncel 24 Ayar Gram Altın Fiyatı (TL)</label>
+            <input type="number" id="goldPriceInput" step="0.01" min="0" />
+          </div>
+          <div class="field">
+            <label>Sahip Olunan Miktar (Gram)</label>
+            <input type="number" id="goldGramsInput" step="0.01" min="0" />
+          </div>
+          <button class="btn btn-primary" id="btnSaveGold" type="button">Altın Bilgilerini Kaydet</button>
+          <a class="btn btn-outline" href="https://www.haremaltin.com/" target="_blank" rel="noopener">Harem Altın'ı Aç</a>
+        </div>
+        <div id="goldSummary" style="margin-top:10px; font-size:1.05rem; font-weight:700;"></div>
+      </div>
+    </section>
+
+    <!-- AYLIK ARŞİV -->
+    <section class="panel" id="tab-arsiv">
+      <div class="card">
+        <h3>Aylık Arşiv (Ay Ay Detaylı Rapor)</h3>
+        <p style="font-size:0.86rem; color:var(--muted); margin-top:0;">
+          Ay bittiğinde o aya ait tüm kayıtlar ana ekrandan otomatik olarak buraya taşınır. Herhangi bir ayın üzerine tıklayarak kişi bazlı harcamaları ve tüm satırları görebilirsiniz.
+        </p>
+        <div id="archiveContainer"></div>
+      </div>
+    </section>
+
+    <!-- FATURALAR & UYARI -->
+    <section class="panel" id="tab-faturalar">
+      <div class="card">
+        <h3>Yeni Fatura / Düzenli Ödeme Ekle</h3>
+        <p style="font-size:0.85rem; color:var(--muted); margin-top:0;">
+          Ödeme günü gelen faturalar için sistem <strong>sabah 09:00–11:00</strong> ve <strong>öğleden sonra 14:00–16:00</strong> arasında ekranda yazılı ve sesli uyarı verir. <strong>Ödendi</strong> dediğiniz anda o ay için uyarı susar ve tutar gidere eklenir.
+        </p>
+        <div class="form-row">
+          <div class="field">
+            <label>Fatura / Ödeme Adı</label>
+            <input type="text" id="billName" placeholder="Örn: Elektrik, Doğalgaz, Kira" />
+          </div>
+          <div class="field" style="max-width:140px;">
+            <label>Her Ayın Günü (1-31)</label>
+            <input type="number" id="billDueDay" min="1" max="31" value="15" />
+          </div>
+          <div class="field" style="max-width:160px;">
+            <label>Tahmini Tutar (TL)</label>
+            <input type="number" id="billAmount" step="0.01" min="0" placeholder="0.00" />
+          </div>
+          <button class="btn btn-primary" id="btnAddBill" type="button">+ Fatura Ekle</button>
+        </div>
+      </div>
+      <div class="card" id="billsListContainer"></div>
+    </section>
+  </div>
+
+  <!-- Fotoğraf Önizleme Modalı -->
+  <div class="modal-backdrop" id="photoModal" onclick="this.classList.remove('show')">
+    <div class="modal-box" onclick="event.stopPropagation()">
+      <img id="photoModalImg" src="" alt="Fatura Fotoğrafı" />
+      <div style="margin-top:10px;">
+        <button class="btn btn-danger" onclick="document.getElementById('photoModal').classList.remove('show')">Kapat</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Firebase Gerçek Zamanlı Veritabanı (İleride bağlamak için hazır) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
+  <script>
+    const STORAGE_KEY = "ev_butcesi_gokhan_adiguzel_v1";
+    const REMINDER_KEY = "ev_butcesi_gokhan_reminders_v1";
+    // Yeni Firebase projesi açtığınızda adresi buraya yapıştırabilirsiniz. Şimdilik boş bırakıldı ki verileriniz karışmasın.
+    const FB_URL = "";
+    const FB_NODE = "ev_butcesi";
+
+    let barChartInstance = null;
+    let pieChartInstance = null;
+    let fbRef = null;
+    let isApplyingRemote = false;
+    let greetingSpoken = false;
+
+    const TR_MONTHS = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+    const DEFAULT_PERSONS = ["Ortak"];
+
+    const DEFAULT_STATE = {
+      viewMode: "excel",
+      autoSpeak: true,
+      lastSaved: null,
+      goldPrice: 3150,
+      goldGrams: 0,
+      persons: [...DEFAULT_PERSONS],
+      incomeItems: [
+        "Maaş",
+        "Avans",
+        "Ek Gelir",
+        "İkramiye"
+      ],
+      expenseItems: [
+        "Kira", "Aidat",
+        "Elektrik", "Su", "Doğalgaz", "İnternet", "Telefon Faturası",
+        "Market", "Pazar",
+        "Araç Bakım", "Yakıt", "Araç Vergi", "Araç Sigorta",
+        "Kasko", "Sosyal Aktivite", "Giyim", "Kredi Kartı"
+      ],
+      incomes: [],
+      expenses: [],
+      debts: [],
+      bills: [
+        { id: "b_elektrik", name: "Elektrik", dueDay: 15, amount: 0, paidMonth: "" },
+        { id: "b_dogalgaz", name: "Doğalgaz", dueDay: 20, amount: 0, paidMonth: "" },
+        { id: "b_internet", name: "İnternet", dueDay: 10, amount: 0, paidMonth: "" }
+      ]
+    };
+
+    let state = loadFromLocalStorage();
+
+    function todayISO() { return new Date().toISOString().slice(0, 10); }
+    function currentMonthKey() { return todayISO().slice(0, 7); }
+    function formatMonthLabel(ym) {
+      if (!ym || ym.length < 7) return ym;
+      const [y, m] = ym.split("-");
+      const idx = parseInt(m, 10) - 1;
+      return `${TR_MONTHS[idx] || m} ${y}`;
+    }
+    function formatTL(val) {
+      const n = Number(val) || 0;
+      return n.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " TL";
+    }
+    function speak(text) {
+      if (!("speechSynthesis" in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = "tr-TR";
+        window.speechSynthesis.speak(u);
+      } catch (e) {}
+    }
+    function escapeHtml(s) {
+      return String(s ?? "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+    }
+
+    function getGreetingText() {
+      const h = new Date().getHours();
+      if (h >= 5 && h < 12) return "Günaydın! Ev Bütçesi'ne hoş geldiniz.";
+      if (h >= 12 && h < 18) return "İyi günler! Ev Bütçesi'ne hoş geldiniz.";
+      if (h >= 18 && h < 22) return "İyi akşamlar! Ev Bütçesi'ne hoş geldiniz.";
+      return "İyi geceler! Ev Bütçesi'ne hoş geldiniz.";
+    }
+
+    function showGreeting() {
+      const msg = getGreetingText();
+      document.getElementById("greetingText").textContent = "👋 " + msg;
+      if (state.autoSpeak && !greetingSpoken) {
+        greetingSpoken = true;
+        speak(msg);
+      }
+    }
+
+    function compressImageFile(file) {
+      return new Promise((resolve) => {
+        if (!file) { resolve(""); return; }
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            const maxW = 800;
+            let w = img.width, h = img.height;
+            if (w > maxW) { h = Math.round((h * maxW) / w); w = maxW; }
+            const canvas = document.createElement("canvas");
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL("image/jpeg", 0.65));
+          };
+          img.onerror = () => resolve("");
+          img.src = ev.target.result;
+        };
+        reader.onerror = () => resolve("");
+        reader.readAsDataURL(file);
+      });
+    }
+
+    window.openPhotoModal = function(src) {
+      document.getElementById("photoModalImg").src = src;
+      document.getElementById("photoModal").classList.add("show");
+    };
+
+    function normalizeList(val) {
+      if (!val) return [];
+      if (Array.isArray(val)) return val.filter(Boolean).map((item, idx) => ({ ...item, id: item.id || String(idx) }));
+      if (typeof val === "object") return Object.keys(val).map(k => ({ ...val[k], id: k }));
+      return [];
+    }
+
+    function loadFromLocalStorage() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return {
+            ...DEFAULT_STATE,
+            ...parsed,
+            persons: Array.isArray(parsed.persons) && parsed.persons.length ? parsed.persons : [...DEFAULT_PERSONS],
+            incomes: normalizeList(parsed.incomes),
+            expenses: normalizeList(parsed.expenses),
+            debts: normalizeList(parsed.debts),
+            bills: normalizeList(parsed.bills).length ? normalizeList(parsed.bills) : DEFAULT_STATE.bills
+          };
+        }
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    }
+
+    function saveLocal() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+    }
+
+    function setSyncBadge(text, cls = "") {
+      const el = document.getElementById("syncBadge");
+      if (!el) return;
+      el.textContent = text;
+      el.className = "sync-badge" + (cls ? " " + cls : "");
+    }
+
+    function initFirebase() {
+      if (!FB_URL) {
+        setSyncBadge("Cihaz Hafızası Aktif", "on");
+        return;
+      }
+      try {
+        const app = firebase.initializeApp({ databaseURL: FB_URL }, "evButcesiGokhanApp");
+        fbRef = app.database().ref(FB_NODE);
+        fbRef.on("value", (snapshot) => {
+          const data = snapshot.val();
+          setSyncBadge("Bulut: Canlı Eşitlendi", "on");
+          if (!data) return;
+
+          isApplyingRemote = true;
+          state = {
+            ...DEFAULT_STATE,
+            ...data,
+            persons: Array.isArray(data.persons) && data.persons.length ? data.persons : [...DEFAULT_PERSONS],
+            incomeItems: Array.isArray(data.incomeItems) && data.incomeItems.length ? data.incomeItems : DEFAULT_STATE.incomeItems,
+            expenseItems: Array.isArray(data.expenseItems) && data.expenseItems.length ? data.expenseItems : DEFAULT_STATE.expenseItems,
+            incomes: normalizeList(data.incomes),
+            expenses: normalizeList(data.expenses),
+            debts: normalizeList(data.debts),
+            bills: normalizeList(data.bills).length ? normalizeList(data.bills) : DEFAULT_STATE.bills
+          };
+          saveLocal();
+          document.getElementById("autoSpeakToggle").checked = !!state.autoSpeak;
+          renderAll();
+          checkBillReminders();
+          isApplyingRemote = false;
+        }, () => setSyncBadge("Bulut Hatası", "err"));
+      } catch (err) {
+        setSyncBadge("Bulut Hatası", "err");
+      }
+    }
+
+    async function saveMeta(reason) {
+      state.lastSaved = new Date().toISOString();
+      saveLocal();
+      if (fbRef && !isApplyingRemote) {
+        fbRef.update({
+          viewMode: state.viewMode,
+          autoSpeak: state.autoSpeak,
+          lastSaved: state.lastSaved,
+          goldPrice: state.goldPrice,
+          goldGrams: state.goldGrams,
+          persons: state.persons,
+          incomeItems: state.incomeItems,
+          expenseItems: state.expenseItems
+        }).catch(() => setSyncBadge("Bulut Hatası", "err"));
+      }
+      document.getElementById("lastSavedText").textContent = `Son kayıt: ${new Date(state.lastSaved).toLocaleTimeString("tr-TR")} (${reason || "güncelleme"})`;
+    }
+
+    function checkBillReminders() {
+      const now = new Date();
+      const dayOfMonth = now.getDate();
+      const hour = now.getHours();
+      const ym = currentMonthKey();
+      const today = todayISO();
+
+      const dueBills = state.bills.filter(b => b.paidMonth !== ym && dayOfMonth >= Number(b.dueDay || 1));
+      const banner = document.getElementById("billAlertBanner");
+
+      if (!dueBills.length) {
+        banner.classList.remove("show");
+        banner.innerHTML = "";
+        return;
+      }
+
+      banner.classList.add("show");
+      banner.innerHTML = `<div style="margin-bottom:6px;">🔔 ÖDEME GÜNÜ GELEN / GEÇEN FATURALAR (${dueBills.length} Adet):</div>` +
+        dueBills.map(b => `
+          <div class="bill-alert-item">
+            <span>• ${escapeHtml(b.name)} (Her ayın ${b.dueDay}'i) ${b.amount > 0 ? "- " + formatTL(b.amount) : ""}</span>
+            <button class="btn btn-success" style="padding:4px 10px; font-size:0.8rem;" onclick="markBillPaid('${escapeHtml(b.id)}')">✅ Ödendi</button>
+          </div>
+        `).join("");
+
+      let slot = "";
+      if (hour >= 9 && hour < 11) slot = "am";
+      else if (hour >= 14 && hour < 16) slot = "pm";
+
+      if (slot && state.autoSpeak) {
+        let log = {};
+        try { log = JSON.parse(localStorage.getItem(REMINDER_KEY) || "{}"); } catch (e) {}
+        const key = `${today}_${slot}`;
+        if (!log[key]) {
+          log[key] = true;
+          localStorage.setItem(REMINDER_KEY, JSON.stringify(log));
+          const names = dueBills.map(b => b.name).join(", ");
+          speak(`Dikkat! Ödeme günü gelen faturalarınız var: ${names}. Ödendiğinde lütfen ödendi olarak işaretleyin.`);
+        }
+      }
+    }
+
+    window.markBillPaid = async function(id) {
+      const b = state.bills.find(x => String(x.id) === String(id));
+      if (!b) return;
+      const ym = currentMonthKey();
+      const val = prompt(`${b.name} faturası için ödenen tutar (TL):`, b.amount > 0 ? String(b.amount) : "");
+      const amount = parseFloat(String(val || "").replace(",", "."));
+      if (fbRef) {
+        await fbRef.child("bills").child(b.id).update({ paidMonth: ym, amount: amount > 0 ? amount : b.amount });
+      } else {
+        b.paidMonth = ym;
+        if (amount > 0) b.amount = amount;
+      }
+      if (amount > 0) {
+        const person = document.getElementById("expensePerson").value || "Ortak";
+        await addExpense(`Fatura: ${b.name}`, amount, "Fatura ödemesi (Ödendi)", "", person, "");
+      } else {
+        await saveMeta("fatura ödendi");
+        renderAll();
+        checkBillReminders();
+        if (state.autoSpeak) speak(`${b.name} faturası ödendi olarak işaretlendi. Uyarı kapatıldı.`);
+      }
+    };
+
+    window.deleteBill = async function(id) {
+      if (fbRef) {
+        await fbRef.child("bills").child(id).remove();
+        await saveMeta("fatura silindi");
+      } else {
+        state.bills = state.bills.filter(x => x.id !== id);
+        await saveMeta("fatura silindi");
+        renderAll();
+      }
+      checkBillReminders();
+    };
+
+    function populateSelects() {
+      const pOpts = state.persons.map(p => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join("");
+      const prevIncP = document.getElementById("incomePerson").value;
+      const prevExpP = document.getElementById("expensePerson").value;
+      document.getElementById("incomePerson").innerHTML = pOpts;
+      document.getElementById("expensePerson").innerHTML = pOpts;
+      if (prevIncP && state.persons.includes(prevIncP)) document.getElementById("incomePerson").value = prevIncP;
+      if (prevExpP && state.persons.includes(prevExpP)) document.getElementById("expensePerson").value = prevExpP;
+
+      const filterOpts = `<option value="ALL">Tümü</option>` + pOpts;
+      const prevIncF = document.getElementById("incomeFilterPerson").value || "ALL";
+      const prevExpF = document.getElementById("expenseFilterPerson").value || "ALL";
+      document.getElementById("incomeFilterPerson").innerHTML = filterOpts;
+      document.getElementById("expenseFilterPerson").innerHTML = filterOpts;
+      document.getElementById("incomeFilterPerson").value = prevIncF;
+      document.getElementById("expenseFilterPerson").value = prevExpF;
+
+      document.getElementById("incomeSelect").innerHTML = state.incomeItems.map(i => `<option value="${escapeHtml(i)}">${escapeHtml(i)}</option>`).join("");
+      document.getElementById("expenseSelect").innerHTML = state.expenseItems.map(i => `<option value="${escapeHtml(i)}">${escapeHtml(i)}</option>`).join("");
+      document.getElementById("expenseDebtLink").innerHTML = '<option value="">Yok</option>' + state.debts.map(d => `<option value="${escapeHtml(d.id)}">${escapeHtml(d.name)} (Kalan: ${formatTL(d.remaining)})</option>`).join("");
+    }
+
+    function getCurrentMonthRecords(list) {
+      const ym = currentMonthKey();
+      return list.filter(r => (r.date || "").slice(0, 7) === ym);
+    }
+
+    function getCurrentMonthTotals() {
+      const inc = getCurrentMonthRecords(state.incomes).reduce((a, b) => a + (Number(b.amount) || 0), 0);
+      const exp = getCurrentMonthRecords(state.expenses).reduce((a, b) => a + (Number(b.amount) || 0), 0);
+      const bal = inc - exp;
+      const debt = state.debts.reduce((a, b) => a + Math.max(0, Number(b.remaining) || 0), 0);
+      return { inc, exp, bal, debt };
+    }
+
+    function renderAll() {
+      document.getElementById("activeMonthLabel").textContent = formatMonthLabel(currentMonthKey());
+      populateSelects();
+
+      const { inc, exp, bal, debt } = getCurrentMonthTotals();
+      document.getElementById("kpiIncome").textContent = formatTL(inc);
+      document.getElementById("kpiExpense").textContent = formatTL(exp);
+      document.getElementById("kpiBalance").textContent = formatTL(bal);
+      document.getElementById("kpiDebt").textContent = formatTL(debt);
+
+      const alertEl = document.getElementById("lowBalanceAlert");
+      if (bal <= 10000 && (inc > 0 || exp > 0)) alertEl.classList.add("show");
+      else alertEl.classList.remove("show");
+
+      const incFilter = document.getElementById("incomeFilterPerson").value || "ALL";
+      const expFilter = document.getElementById("expenseFilterPerson").value || "ALL";
+
+      const curIncs = getCurrentMonthRecords(state.incomes).filter(r => incFilter === "ALL" || (r.person || "Ortak") === incFilter);
+      const curExpsAll = getCurrentMonthRecords(state.expenses);
+      const curExps = curExpsAll.filter(r => expFilter === "ALL" || (r.person || "Ortak") === expFilter);
+
+      renderPersonSummary("currentMonthPersonSummary", curExpsAll);
+      renderTransactions("incomeListContainer", curIncs, "income");
+      renderTransactions("expenseListContainer", curExps, "expense");
+      renderDebts();
+      renderBills();
+      renderGold();
+      renderReports();
+      renderArchive();
+
+      if (state.lastSaved) {
+        document.getElementById("lastSavedText").textContent = "Son kayıt: " + new Date(state.lastSaved).toLocaleTimeString("tr-TR");
+      }
+    }
+
+    function renderPersonSummary(containerId, list) {
+      const el = document.getElementById(containerId);
+      const totals = {};
+      list.forEach(r => {
+        const p = r.person || "Ortak";
+        totals[p] = (totals[p] || 0) + (Number(r.amount) || 0);
+      });
+      const keys = Object.keys(totals);
+      if (!keys.length) {
+        el.innerHTML = "<span style='font-size:0.84rem; color:var(--muted);'>Bu ay henüz harcama yok.</span>";
+        return;
+      }
+      el.innerHTML = keys.map(p => `<div class="person-pill">${escapeHtml(p)}: <strong>${formatTL(totals[p])}</strong></div>`).join("");
+    }
+
+    function renderTransactions(containerId, list, type) {
+      const el = document.getElementById(containerId);
+      if (!list.length) {
+        el.innerHTML = "<p style='color:var(--muted);'>Bu filtreye ait bu ay kayıt bulunmuyor.</p>";
+        return;
+      }
+      const photoBtn = (r) => r.photo ? `<button class="btn btn-outline" style="padding:3px 7px; font-size:0.75rem;" onclick="openPhotoModal('${r.photo}')">📎 Gör</button>` : "";
+      if (state.viewMode === "excel") {
+        el.innerHTML = `
+          <div style="overflow-x:auto;">
+            <table>
+              <thead><tr><th>Tarih</th><th>Kişi</th><th>Kalem</th><th>Not</th><th class="num">Tutar</th><th>İşlem</th></tr></thead>
+              <tbody>
+                ${list.slice().reverse().map(r => `
+                  <tr>
+                    <td>${escapeHtml(r.date)}</td>
+                    <td><span class="badge-person">${escapeHtml(r.person || "Ortak")}</span></td>
+                    <td>${escapeHtml(r.item)}</td>
+                    <td>${escapeHtml(r.note || "")} ${photoBtn(r)}</td>
+                    <td class="num">${formatTL(r.amount)}</td>
+                    <td><button class="btn btn-outline" onclick="deleteEntry('${type}','${escapeHtml(r.id)}')">Sil</button></td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>`;
+      } else {
+        el.innerHTML = `<div class="cards-grid">${list.slice().reverse().map(r => `
+          <div class="item-card">
+            <h4>${escapeHtml(r.item)}</h4>
+            <div class="meta">${escapeHtml(r.date)} • <span class="badge-person">${escapeHtml(r.person || "Ortak")}</span> ${r.note ? " • " + escapeHtml(r.note) : ""}</div>
+            <div style="font-size:1.1rem; font-weight:700; margin-bottom:8px;">${formatTL(r.amount)}</div>
+            <div style="display:flex; gap:6px;">
+              ${photoBtn(r)}
+              <button class="btn btn-outline" onclick="deleteEntry('${type}','${escapeHtml(r.id)}')">Sil</button>
+            </div>
+          </div>`).join("")}</div>`;
+      }
+    }
+
+    function renderDebts() {
+      const el = document.getElementById("debtListContainer");
+      if (!state.debts.length) {
+        el.innerHTML = "<p style='color:var(--muted);'>Henüz taksitli borç eklenmemiş.</p>";
+        return;
+      }
+      const getInfo = (d) => {
+        const total = Number(d.total) || 0;
+        const instCount = Math.max(1, Number(d.installments) || 1);
+        const monthly = total / instCount;
+        const nextNo = Math.min(instCount, (Number(d.paidCount) || 0) + 1);
+        return { monthly, nextNo, instCount };
+      };
+      if (state.viewMode === "excel") {
+        el.innerHTML = `
+          <div style="overflow-x:auto;">
+            <table>
+              <thead><tr><th>Borç Adı</th><th class="num">Ana Borç</th><th class="num">Kalan Borç</th><th class="num">Aylık / Sıradaki Taksit</th><th>Taksit (Ödenen/Toplam)</th><th>İşlem</th></tr></thead>
+              <tbody>
+                ${state.debts.map(d => {
+                  const info = getInfo(d);
+                  return `
+                    <tr>
+                      <td>${escapeHtml(d.name)}</td>
+                      <td class="num">${formatTL(d.total)}</td>
+                      <td class="num"><strong>${formatTL(d.remaining)}</strong></td>
+                      <td class="num">${d.remaining > 0 ? `${info.nextNo}. Taksit: <strong>${formatTL(info.monthly)}</strong>` : "Bitti"}</td>
+                      <td>${d.paidCount} / ${info.instCount}</td>
+                      <td>
+                        <button class="btn btn-primary" onclick="payDebtPrompt('${escapeHtml(d.id)}')">Taksit Öde</button>
+                        <button class="btn btn-outline" onclick="deleteDebt('${escapeHtml(d.id)}')">Sil</button>
+                      </td>
+                    </tr>`;
+                }).join("")}
+              </tbody>
+            </table>
+          </div>`;
+      } else {
+        el.innerHTML = `<div class="cards-grid">${state.debts.map(d => {
+          const info = getInfo(d);
+          return `
+            <div class="item-card">
+              <h4>${escapeHtml(d.name)}</h4>
+              <div class="meta">Ana Borç: ${formatTL(d.total)} • Ödenen: ${d.paidCount}/${info.instCount}</div>
+              <div style="font-size:1rem; font-weight:700; color:var(--primary-dark); margin-bottom:4px;">
+                ${d.remaining > 0 ? `${info.nextNo}. Taksit: ${formatTL(info.monthly)}` : "Borç Bitti"}
+              </div>
+              <div style="font-size:0.9rem; margin-bottom:8px;">Kalan: <strong>${formatTL(d.remaining)}</strong></div>
+              <button class="btn btn-primary" onclick="payDebtPrompt('${escapeHtml(d.id)}')">Taksit Öde</button>
+              <button class="btn btn-outline" onclick="deleteDebt('${escapeHtml(d.id)}')">Sil</button>
+            </div>`;
+        }).join("")}</div>`;
+      }
+    }
+
+    function renderBills() {
+      const el = document.getElementById("billsListContainer");
+      const ym = currentMonthKey();
+      if (!state.bills.length) {
+        el.innerHTML = "<p style='color:var(--muted);'>Henüz tanımlı fatura yok.</p>";
+        return;
+      }
+      el.innerHTML = `
+        <div style="overflow-x:auto;">
+          <table>
+            <thead><tr><th>Fatura Adı</th><th>Ödeme Günü</th><th class="num">Tutar</th><th>Bu Ay Durum</th><th>İşlem</th></tr></thead>
+            <tbody>
+              ${state.bills.map(b => {
+                const isPaid = b.paidMonth === ym;
+                return `
+                  <tr>
+                    <td><strong>${escapeHtml(b.name)}</strong></td>
+                    <td>Her ayın ${b.dueDay}'i</td>
+                    <td class="num">${b.amount > 0 ? formatTL(b.amount) : "-"}</td>
+                    <td>${isPaid ? `<span class="badge badge-ok">✅ Ödendi</span>` : `<span class="badge badge-warn">⏳ Bekliyor</span>`}</td>
+                    <td>
+                      ${!isPaid ? `<button class="btn btn-success" style="padding:5px 9px;" onclick="markBillPaid('${escapeHtml(b.id)}')">Ödendi</button>` : ""}
+                      <button class="btn btn-outline" style="padding:5px 9px;" onclick="deleteBill('${escapeHtml(b.id)}')">Sil</button>
+                    </td>
+                  </tr>`;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>`;
+    }
+
+    function renderArchive() {
+      const container = document.getElementById("archiveContainer");
+      const monthsSet = new Set();
+      state.incomes.forEach(r => { if (r.date && r.date.length >= 7) monthsSet.add(r.date.slice(0, 7)); });
+      state.expenses.forEach(r => { if (r.date && r.date.length >= 7) monthsSet.add(r.date.slice(0, 7)); });
+      const months = Array.from(monthsSet).sort().reverse();
+
+      if (!months.length) {
+        container.innerHTML = "<p style='color:var(--muted);'>Arşivde henüz kayıtlı ay bulunmuyor.</p>";
+        return;
+      }
+
+      container.innerHTML = months.map((ym, idx) => {
+        const mIncs = state.incomes.filter(r => (r.date || "").slice(0, 7) === ym);
+        const mExps = state.expenses.filter(r => (r.date || "").slice(0, 7) === ym);
+        const tInc = mIncs.reduce((a, b) => a + (Number(b.amount) || 0), 0);
+        const tExp = mExps.reduce((a, b) => a + (Number(b.amount) || 0), 0);
+        const tBal = tInc - tExp;
+
+        const personTotals = {};
+        mExps.forEach(r => {
+          const p = r.person || "Ortak";
+          personTotals[p] = (personTotals[p] || 0) + (Number(r.amount) || 0);
+        });
+        const personHtml = Object.keys(personTotals).length
+          ? Object.keys(personTotals).map(p => `<div class="person-pill">${escapeHtml(p)}: <strong>${formatTL(personTotals[p])}</strong></div>`).join("")
+          : "<span style='color:var(--muted); font-size:0.84rem;'>Harcama kaydı yok</span>";
+
+        const isOpen = idx === 0 && ym !== currentMonthKey() ? "open" : "";
+        const activeTag = ym === currentMonthKey() ? " <span class='badge badge-ok'>Aktif Ay</span>" : "";
+
+        return `
+          <div class="archive-month ${isOpen}" id="arch-${ym}">
+            <div class="archive-header" onclick="document.getElementById('arch-${ym}').classList.toggle('open')">
+              <span>📅 ${formatMonthLabel(ym)}${activeTag}</span>
+              <span style="font-size:0.84rem; font-weight:600;">
+                Gelir: <span style="color:var(--success)">${formatTL(tInc)}</span> |
+                Gider: <span style="color:var(--danger)">${formatTL(tExp)}</span> |
+                Kalan: <span style="color:var(--primary-dark)">${formatTL(tBal)}</span>
+              </span>
+            </div>
+            <div class="archive-body">
+              <div style="font-size:0.85rem; font-weight:700; margin-bottom:6px;">Kişi Bazlı Gider Özeti:</div>
+              <div class="person-pills">${personHtml}</div>
+              <div style="overflow-x:auto;">
+                <table>
+                  <thead><tr><th>Tür</th><th>Tarih</th><th>Kişi</th><th>Kalem</th><th>Not</th><th class="num">Tutar</th></tr></thead>
+                  <tbody>
+                    ${mIncs.map(r => `<tr><td style="color:var(--success); font-weight:600;">Gelir</td><td>${escapeHtml(r.date)}</td><td>${escapeHtml(r.person || "Ortak")}</td><td>${escapeHtml(r.item)}</td><td>${escapeHtml(r.note || "")}</td><td class="num">${formatTL(r.amount)}</td></tr>`).join("")}
+                    ${mExps.map(r => `<tr><td style="color:var(--danger); font-weight:600;">Gider</td><td>${escapeHtml(r.date)}</td><td>${escapeHtml(r.person || "Ortak")}</td><td>${escapeHtml(r.item)}</td><td>${escapeHtml(r.note || "")} ${r.photo ? `<button class="btn btn-outline" style="padding:2px 6px; font-size:0.72rem;" onclick="openPhotoModal('${r.photo}')">📎 Gör</button>` : ""}</td><td class="num">${formatTL(r.amount)}</td></tr>`).join("")}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>`;
+      }).join("");
+    }
+
+    function renderGold() {
+      document.getElementById("goldPriceInput").value = state.goldPrice || 0;
+      document.getElementById("goldGramsInput").value = state.goldGrams || 0;
+      const total = (Number(state.goldPrice) || 0) * (Number(state.goldGrams) || 0);
+      document.getElementById("goldSummary").textContent = `Toplam Altın Değeri: ${formatTL(total)}`;
+    }
+
+    function filterByPeriod(list, period) {
+      if (period === "all") return list;
+      const now = new Date();
+      return list.filter(r => {
+        const d = new Date((r.date || todayISO()) + "T00:00:00");
+        if (period === "daily") return r.date === todayISO();
+        if (period === "weekly") return (now - d) <= 7 * 86400000;
+        if (period === "monthly") return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+        if (period === "yearly") return d.getFullYear() === now.getFullYear();
+        return true;
+      });
+    }
+
+    function renderReports() {
+      const period = document.getElementById("reportPeriod").value;
+      const incs = filterByPeriod(state.incomes, period);
+      const exps = filterByPeriod(state.expenses, period);
+      const tInc = incs.reduce((a, b) => a + (Number(b.amount) || 0), 0);
+      const tExp = exps.reduce((a, b) => a + (Number(b.amount) || 0), 0);
+      const tBal = tInc - tExp;
+      document.getElementById("reportSummaryText").textContent =
+        `Seçili Dönem — Gelir: ${formatTL(tInc)} | Gider: ${formatTL(tExp)} | Kalan: ${formatTL(tBal)}`;
+
+      if (typeof Chart === "undefined") return;
+      const barCtx = document.getElementById("barChart").getContext("2d");
+      if (barChartInstance) barChartInstance.destroy();
+      barChartInstance = new Chart(barCtx, {
+        type: "bar",
+        data: {
+          labels: ["Gelir", "Gider", "Kalan"],
+          datasets: [{ label: "TL", data: [tInc, tExp, tBal], backgroundColor: ["#1e8e3e", "#d93025", "#1a73e8"] }]
+        },
+        options: { responsive: true, plugins: { legend: { display: false } } }
+      });
+
+      const byCat = {};
+      exps.forEach(e => { byCat[e.item] = (byCat[e.item] || 0) + Number(e.amount); });
+      const labels = Object.keys(byCat);
+      const vals = Object.values(byCat);
+      const pieCtx = document.getElementById("pieChart").getContext("2d");
+      if (pieChartInstance) pieChartInstance.destroy();
+      pieChartInstance = new Chart(pieCtx, {
+        type: "pie",
+        data: {
+          labels: labels.length ? labels : ["Kayıt Yok"],
+          datasets: [{
+            data: vals.length ? vals : [1],
+            backgroundColor: ["#d93025","#f9ab00","#1a73e8","#1e8e3e","#9334e6","#e8710a","#00acc1","#5f6368"]
+          }]
+        },
+        options: { responsive: true }
+      });
+    }
+
+    async function addIncome(item, amount, note, person) {
+      if (!amount || amount <= 0) return;
+      const entry = { date: todayISO(), person: person || "Ortak", item, amount: Number(amount), note: note || "" };
+      if (fbRef) {
+        const ref = fbRef.child("incomes").push();
+        entry.id = ref.key;
+        await ref.set(entry);
+        await saveMeta("gelir eklendi");
+      } else {
+        entry.id = "i_" + Date.now();
+        state.incomes.push(entry);
+        await saveMeta("gelir eklendi");
+        renderAll();
+      }
+      if (state.autoSpeak) speak(`${entry.person}, ${item} için ${amount} lira gelir kaydedildi.`);
+    }
+
+    async function addExpense(item, amount, note, debtId, person, photoData) {
+      if (!amount || amount <= 0) return;
+      const entry = { date: todayISO(), person: person || "Ortak", item, amount: Number(amount), note: note || "" };
+      if (photoData) entry.photo = photoData;
+
+      if (fbRef) {
+        const ref = fbRef.child("expenses").push();
+        entry.id = ref.key;
+        await ref.set(entry);
+        if (debtId) {
+          const d = state.debts.find(x => x.id === debtId);
+          if (d) {
+            const newRem = Math.max(0, Number(d.remaining) - Number(amount));
+            const newPaid = Math.min(Number(d.installments), Number(d.paidCount) + 1);
+            await fbRef.child("debts").child(debtId).update({ remaining: newRem, paidCount: newPaid });
+          }
+        }
+        await saveMeta("gider eklendi");
+      } else {
+        entry.id = "e_" + Date.now();
+        state.expenses.push(entry);
+        if (debtId) {
+          const d = state.debts.find(x => x.id === debtId);
+          if (d) {
+            d.remaining = Math.max(0, Number(d.remaining) - Number(amount));
+            d.paidCount = Math.min(Number(d.installments), Number(d.paidCount) + 1);
+          }
+        }
+        await saveMeta("gider eklendi");
+        renderAll();
+      }
+      const { bal } = getCurrentMonthTotals();
+      if (state.autoSpeak) {
+        let msg = `${entry.person}, ${item} için ${amount} lira gider kaydedildi.`;
+        if (bal <= 10000) msg += ` Dikkat! Bu ay kalan bütçe ${bal.toFixed(0)} lira.`;
+        speak(msg);
+      }
+    }
+
+    window.deleteEntry = async function(type, id) {
+      const node = type === "income" ? "incomes" : "expenses";
+      if (fbRef) {
+        await fbRef.child(node).child(id).remove();
+        await saveMeta("kayıt silindi");
+      } else {
+        if (type === "income") state.incomes = state.incomes.filter(r => r.id !== id);
+        else state.expenses = state.expenses.filter(r => r.id !== id);
+        await saveMeta("kayıt silindi");
+        renderAll();
+      }
+    };
+
+    window.payDebtPrompt = async function(id) {
+      const d = state.debts.find(x => String(x.id) === String(id));
+      if (!d) return;
+      const monthly = (Number(d.total) || 0) / Math.max(1, Number(d.installments) || 1);
+      const val = prompt(`${d.name} için ödenecek taksit tutarı (TL):`, monthly.toFixed(2));
+      const amount = parseFloat(String(val || "").replace(",", "."));
+      if (amount > 0) {
+        const person = document.getElementById("expensePerson").value || "Ortak";
+        await addExpense("Taksit: " + d.name, amount, "Taksitli borç ödemesi", d.id, person, "");
+      }
+    };
+
+    window.deleteDebt = async function(id) {
+      if (fbRef) {
+        await fbRef.child("debts").child(id).remove();
+        await saveMeta("borç silindi");
+      } else {
+        state.debts = state.debts.filter(x => x.id !== id);
+        await saveMeta("borç silindi");
+        renderAll();
+      }
+    };
+
+    function switchTab(tabName) {
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tabName));
+      document.querySelectorAll(".panel").forEach(p => p.classList.toggle("active", p.id === "tab-" + tabName));
+      if (tabName === "raporlar") renderReports();
+      if (tabName === "arsiv") renderArchive();
+    }
+
+    function updateDebtCalcPreview() {
+      const total = parseFloat(document.getElementById("newDebtTotal").value) || 0;
+      const inst = Math.max(1, parseInt(document.getElementById("newDebtInstallments").value, 10) || 1);
+      const box = document.getElementById("debtCalcPreview");
+      if (total > 0 && inst >= 1) {
+        const per = total / inst;
+        box.style.display = "block";
+        box.textContent = `Otomatik Hesap: ${inst} taksit × ${formatTL(per)}  (1. Taksit: ${formatTL(per)})`;
+      } else {
+        box.style.display = "none";
+      }
+    }
+
+    document.querySelectorAll(".tab-btn").forEach(btn => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
+    document.getElementById("btnSpeakGreeting").addEventListener("click", () => speak(getGreetingText()));
+    document.getElementById("newDebtTotal").addEventListener("input", updateDebtCalcPreview);
+    document.getElementById("newDebtInstallments").addEventListener("input", updateDebtCalcPreview);
+    document.getElementById("incomeFilterPerson").addEventListener("change", renderAll);
+    document.getElementById("expenseFilterPerson").addEventListener("change", renderAll);
+
+    document.getElementById("btnAddIncome").addEventListener("click", async () => {
+      const person = document.getElementById("incomePerson").value;
+      const item = document.getElementById("incomeSelect").value;
+      const amount = parseFloat(document.getElementById("incomeAmount").value);
+      const note = document.getElementById("incomeNote").value;
+      await addIncome(item, amount, note, person);
+      document.getElementById("incomeAmount").value = "";
+      document.getElementById("incomeNote").value = "";
+    });
+
+    document.getElementById("btnNewIncomeItem").addEventListener("click", async () => {
+      const name = document.getElementById("newIncomeItemName").value.trim();
+      if (!name) return;
+      if (!state.incomeItems.includes(name)) state.incomeItems.push(name);
+      document.getElementById("newIncomeItemName").value = "";
+      await saveMeta("gelir kalemi eklendi");
+      renderAll();
+    });
+
+    document.getElementById("btnAddExpense").addEventListener("click", async () => {
+      const person = document.getElementById("expensePerson").value;
+      const item = document.getElementById("expenseSelect").value;
+      const amount = parseFloat(document.getElementById("expenseAmount").value);
+      const note = document.getElementById("expenseNote").value;
+      const debtId = document.getElementById("expenseDebtLink").value;
+      const photoInput = document.getElementById("expensePhoto");
+      const photoData = photoInput.files[0] ? await compressImageFile(photoInput.files[0]) : "";
+      await addExpense(item, amount, note, debtId, person, photoData);
+      document.getElementById("expenseAmount").value = "";
+      document.getElementById("expenseNote").value = "";
+      photoInput.value = "";
+    });
+
+    document.getElementById("btnNewExpenseItem").addEventListener("click", async () => {
+      const name = document.getElementById("newExpenseItemName").value.trim();
+      if (!name) return;
+      if (!state.expenseItems.includes(name)) state.expenseItems.push(name);
+      document.getElementById("newExpenseItemName").value = "";
+      await saveMeta("gider kalemi eklendi");
+      renderAll();
+    });
+
+    document.getElementById("btnNewPerson").addEventListener("click", async () => {
+      const name = document.getElementById("newPersonName").value.trim();
+      if (!name) return;
+      if (!state.persons.includes(name)) state.persons.push(name);
+      document.getElementById("newPersonName").value = "";
+      await saveMeta("kişi eklendi");
+      renderAll();
+    });
+
+    document.getElementById("btnNewDebt").addEventListener("click", async () => {
+      const name = document.getElementById("newDebtName").value.trim();
+      const total = parseFloat(document.getElementById("newDebtTotal").value) || 0;
+      const installments = Math.max(1, parseInt(document.getElementById("newDebtInstallments").value, 10) || 1);
+      if (!name) return;
+      const newDebt = { name, total, remaining: total, installments, paidCount: 0 };
+      if (fbRef) {
+        const ref = fbRef.child("debts").push();
+        newDebt.id = ref.key;
+        await ref.set(newDebt);
+        await saveMeta("borç eklendi");
+      } else {
+        newDebt.id = "d_" + Date.now();
+        state.debts.push(newDebt);
+        await saveMeta("borç eklendi");
+        renderAll();
+      }
+      document.getElementById("newDebtName").value = "";
+      document.getElementById("newDebtTotal").value = "";
+      document.getElementById("newDebtInstallments").value = "";
+      updateDebtCalcPreview();
+    });
+
+    document.getElementById("btnAddBill").addEventListener("click", async () => {
+      const name = document.getElementById("billName").value.trim();
+      const dueDay = Math.min(31, Math.max(1, parseInt(document.getElementById("billDueDay").value, 10) || 15));
+      const amount = parseFloat(document.getElementById("billAmount").value) || 0;
+      if (!name) return;
+      const bill = { name, dueDay, amount, paidMonth: "" };
+      if (fbRef) {
+        const ref = fbRef.child("bills").push();
+        bill.id = ref.key;
+        await ref.set(bill);
+        await saveMeta("fatura eklendi");
+      } else {
+        bill.id = "b_" + Date.now();
+        state.bills.push(bill);
+        await saveMeta("fatura eklendi");
+        renderAll();
+      }
+      document.getElementById("billName").value = "";
+      document.getElementById("billAmount").value = "";
+      checkBillReminders();
+    });
+
+    document.getElementById("btnToggleView").addEventListener("click", async () => {
+      state.viewMode = state.viewMode === "excel" ? "cards" : "excel";
+      await saveMeta("görünüm değişti");
+      renderAll();
+    });
+
+    document.getElementById("autoSpeakToggle").addEventListener("change", async (e) => {
+      state.autoSpeak = e.target.checked;
+      await saveMeta("ses ayarı");
+    });
+
+    document.getElementById("btnRefreshReport").addEventListener("click", renderReports);
+    document.getElementById("reportPeriod").addEventListener("change", renderReports);
+
+    document.getElementById("btnSaveGold").addEventListener("click", async () => {
+      state.goldPrice = parseFloat(document.getElementById("goldPriceInput").value) || 0;
+      state.goldGrams = parseFloat(document.getElementById("goldGramsInput").value) || 0;
+      await saveMeta("altın güncellendi");
+      renderGold();
+      if (state.autoSpeak) speak(`Altın bilgileri kaydedildi. Toplam değer ${(state.goldPrice * state.goldGrams).toFixed(0)} lira.`);
+    });
+
+    document.getElementById("btnReadSummary").addEventListener("click", () => {
+      const { inc, exp, bal, debt } = getCurrentMonthTotals();
+      speak(`Bu ay toplam gelir ${inc.toFixed(0)} lira. Toplam gider ${exp.toFixed(0)} lira. Kalan bütçe ${bal.toFixed(0)} lira. Toplam kalan taksitli borç ${debt.toFixed(0)} lira.`);
+    });
+
+    document.getElementById("btnExportJson").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `ev_butcesi_yedek_${todayISO()}.json`;
+      a.click();
+    });
+
+    document.getElementById("importJsonInput").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async (ev) => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          const merged = {
+            ...DEFAULT_STATE,
+            ...parsed,
+            persons: Array.isArray(parsed.persons) && parsed.persons.length ? parsed.persons : [...DEFAULT_PERSONS],
+            incomes: normalizeList(parsed.incomes),
+            expenses: normalizeList(parsed.expenses),
+            debts: normalizeList(parsed.debts),
+            bills: normalizeList(parsed.bills).length ? normalizeList(parsed.bills) : DEFAULT_STATE.bills
+          };
+          state = merged;
+          saveLocal();
+          if (fbRef) await fbRef.set(merged);
+          renderAll();
+          checkBillReminders();
+          speak("JSON yedek dosyası başarıyla yüklendi.");
+        } catch (err) {
+          alert("Geçersiz JSON dosyası!");
+        }
+      };
+      reader.readAsText(file, "UTF-8");
+    });
+
+    document.getElementById("btnExportCsv").addEventListener("click", () => {
+      const rows = [["Tür", "Tarih", "Kişi", "Kalem", "Not", "Tutar (TL)"]];
+      state.incomes.forEach(r => rows.push(["Gelir", r.date, r.person || "Ortak", r.item, r.note || "", r.amount]));
+      state.expenses.forEach(r => rows.push(["Gider", r.date, r.person || "Ortak", r.item, r.note || "", r.amount]));
+      const csv = "\uFEFF" + rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(";")).join("\r\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `ev_butcesi_${todayISO()}.csv`;
+      a.click();
+    });
+
+    document.getElementById("btnVoiceCmd").addEventListener("click", () => {
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) { alert("Tarayıcınız sesli komutu desteklemiyor."); return; }
+      const rec = new SpeechRec();
+      rec.lang = "tr-TR";
+      rec.interimResults = false;
+      const log = document.getElementById("voiceLog");
+      log.textContent = "Dinleniyor... Komutunuzu söyleyin.";
+      rec.onresult = async (ev) => {
+        const text = ev.results[0][0].transcript.toLowerCase().trim();
+        log.textContent = `Algılanan komut: "${text}"`;
+
+        if (text.includes("gelir") && text.includes("aç")) { switchTab("gelirler"); speak("Gelirler bölümü açıldı."); return; }
+        if (text.includes("gider") && text.includes("aç")) { switchTab("giderler"); speak("Giderler bölümü açıldı."); return; }
+        if ((text.includes("borç") || text.includes("taksit")) && text.includes("aç")) { switchTab("borclar"); speak("Taksitli borçlar açıldı."); return; }
+        if (text.includes("rapor") || text.includes("grafik")) { switchTab("raporlar"); speak("Raporlar açıldı."); return; }
+        if (text.includes("altın") || text.includes("yatırım")) { switchTab("yatirim"); speak("Altın bölümü açıldı."); return; }
+        if (text.includes("arşiv")) { switchTab("arsiv"); speak("Aylık arşiv açıldı."); return; }
+        if (text.includes("fatura") && text.includes("aç")) { switchTab("faturalar"); speak("Faturalar bölümü açıldı."); return; }
+        if (text.includes("özet")) { document.getElementById("btnReadSummary").click(); return; }
+
+        if (text.includes("ödendi")) {
+          const bill = state.bills.find(b => text.includes(b.name.toLowerCase()));
+          if (bill) {
+            await window.markBillPaid(bill.id);
+            return;
+          }
+        }
+
+        const foundPerson = state.persons.find(p => text.includes(p.toLowerCase())) || document.getElementById("expensePerson").value || "Ortak";
+        const numMatch = text.match(/(\d+(?:[.,]\d+)?)/);
+        const amount = numMatch ? parseFloat(numMatch[1].replace(",", ".")) : 0;
+
+        if (text.includes("öde") && amount > 0) {
+          const debt = state.debts.find(d => text.includes(d.name.toLowerCase()));
+          if (debt) { await addExpense("Taksit: " + debt.name, amount, "Sesli ödeme", debt.id, foundPerson, ""); return; }
+        }
+        if (text.includes("ekle") && amount > 0) {
+          const inc = state.incomeItems.find(i => text.includes(i.toLowerCase()));
+          if (inc) { await addIncome(inc, amount, "Sesli komut", foundPerson); return; }
+          const exp = state.expenseItems.find(e => text.includes(e.toLowerCase()));
+          if (exp) { await addExpense(exp, amount, "Sesli komut", "", foundPerson, ""); return; }
+          await addExpense(text.replace(/ekle|\d+(?:[.,]\d+)?/g, "").trim() || "Genel Gider", amount, "Sesli komut", "", foundPerson, "");
+          return;
+        }
+        speak("Komut anlaşılamadı. Örnek: Faturaları aç, Elektrik ödendi veya Market 500 ekle.");
+      };
+      rec.onerror = () => { log.textContent = "Sesli komut alınamadı, tekrar deneyin."; };
+      rec.start();
+    });
+
+    document.getElementById("autoSpeakToggle").checked = !!state.autoSpeak;
+    renderAll();
+    showGreeting();
+    checkBillReminders();
+    initFirebase();
+    setInterval(checkBillReminders, 600000);
+  </script>
+</body>
+</html>
